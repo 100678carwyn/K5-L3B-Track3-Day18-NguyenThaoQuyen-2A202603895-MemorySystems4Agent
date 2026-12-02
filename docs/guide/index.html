@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="description" content="Hướng dẫn Lab 18 chạy hoàn toàn offline: checkpoint, bài tập, rubric, FROZEN và nộp bài."><title>Lab 18 — Memory Systems for AI Agent · Hướng dẫn offline</title><link rel="stylesheet" href="styles.css"></head>
+<body data-day="18" data-track="3"><a class="skip" href="#main">Bỏ qua mục lục</a><button id="dismiss-menu" class="scrim" type="button" aria-label="Đóng mục lục" tabindex="-1" hidden></button><div class="shell">
+<aside class="rail" id="navigation"><div class="brand">K5 · TRACK 3 · DAY 18</div><h2>Memory Systems for AI Agent</h2><label for="search">Tìm trong hướng dẫn</label><input id="search" type="search" placeholder="Ví dụ: tên repo, FROZEN" autocomplete="off"><p id="search-status" aria-live="polite"></p><nav class="toc" aria-label="Mục lục bài lab"><a href="#start"><span class="number">01</span><span>Bắt đầu</span></a>
+<a href="#checkpoints"><span class="number">02</span><span>Các checkpoint</span></a>
+<a href="#walkthrough"><span class="number">03</span><span>Hướng dẫn từng bước</span></a>
+<a href="#exercises"><span class="number">04</span><span>Bài tập</span></a>
+<a href="#contracts"><span class="number">05</span><span>Hợp đồng và phép đo</span></a>
+<a href="#rubric"><span class="number">06</span><span>Rubric và điểm</span></a>
+<a href="#rules"><span class="number">07</span><span>Quy định và FROZEN</span></a>
+<a href="#submit"><span class="number">08</span><span>Đặt tên và nộp bài</span></a>
+<a href="#report"><span class="number">09</span><span>Mẫu báo cáo</span></a>
+<a href="#references"><span class="number">10</span><span>Tài liệu và ví dụ</span></a></nav><div class="rail-footer"><button id="theme" type="button">Đổi giao diện</button><p>Không cần máy chủ hoặc Internet. Link tài liệu bên ngoài cần mạng khi mở.</p></div></aside>
+<main id="main" tabindex="-1"><header class="toolbar"><div class="eyebrow">Hướng dẫn offline<br><span id="chapter">Bắt đầu</span></div><div class="toolbar-actions"><button id="menu" type="button" aria-controls="navigation" aria-expanded="false">Mục lục</button><button id="print" type="button">In tài liệu</button></div></header><noscript><p class="no-js">JavaScript đang tắt: toàn bộ nội dung vẫn đọc được bên dưới. Bật JavaScript để chuyển mục, tìm kiếm, sao chép lệnh.</p></noscript><article class="page" id="start" data-title="Bắt đầu"><div class="source">Nội dung từ <a href="../../README.md">README.md</a></div><h1 id="start-day18-track3-memory-systems-for-ai-agent-1">Day18 · Track3 — Memory Systems for AI Agent</h1>
+<p><strong>Bài cá nhân · K5 · Level L34 · Track3 · Day18.</strong> Bạn xây hai agent chạy offline: Baseline nhớ trong một thread; Advanced thêm hồ sơ <code>User.md</code> bền vững và compact memory. Kết quả cần chứng minh agent nhớ đúng qua phiên mới và đo được lượng ngữ cảnh phải xử lý khi hội thoại dài.</p>
+<p>Repo đề bài: <a href="https://github.com/VinUni-AI20k/K5-L34-Track3-DAY18-MemorySystems4Agent" target="_blank" rel="noopener noreferrer">K5-L34-Track3-DAY18-MemorySystems4Agent</a>. Toàn bộ 100 điểm bắt buộc chạy local, không cần API key, GPU, Redis hay vector database. Các ví dụ dùng dịch vụ nằm riêng trong <code>docs/references/examples/</code>, không thay thế phần tự làm.</p>
+<h2 id="start-bat-dau-tu-dau-2">Bắt đầu từ đâu?</h2>
+<p>Đọc <a href="#rules">quy định</a> → <a href="#checkpoints">5 checkpoint</a> → <a href="../../lab/src/README.md">hướng dẫn chạy</a> → <a href="#rubric">rubric</a> → <a href="#submit">nộp bài</a>. Mở <a href="index.html">hướng dẫn HTML offline</a> bằng trình duyệt để đọc cùng nội dung khi không có mạng.</p>
+<p>Bạn cần Python 3.11 trở lên và kiến thức cơ bản về class, JSON, file, pytest. Dùng mạng một lần để tải dependency, sau đó phần bắt buộc chạy offline. Ngày tổ chức và thời lượng theo lịch Track3 trên LMS; nguồn bài hiện tại chưa ấn định một ca học cụ thể. Deadline mặc định là <strong>23:59 GMT+7 ngày tổ chức lab</strong>, trừ thông báo riêng của coach/LMS.</p>
+<p>Từ root repo, tạo môi trường và kích hoạt theo hệ điều hành:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Sao chép</button><pre><code>python -m venv .venv
+.venv\Scripts\Activate.ps1</code></pre></div>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Sao chép</button><pre><code>python3 -m venv .venv
+source .venv/bin/activate</code></pre></div>
+<p>Sau khi kích hoạt, chạy:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Sao chép</button><pre><code>python -m pip install -r lab/config/requirements.txt
+python lab/tools/check_frozen.py
+python lab/tools/test_lab.py --smoke -q</code></pre></div>
+<p><code>--smoke</code> kiểm tra hạ tầng đề, dữ liệu và file khóa; không xác nhận bạn đã hoàn thành bài. Starter có TODO trong code và bốn test cá nhân, nên chạy toàn bộ test trước khi làm sẽ có lỗi <code>NotImplementedError</code>. Đây là dấu hiệu để bắt đầu CP1, không phải lỗi cài đặt.</p>
+<h2 id="start-ban-can-tao-ra-gi-3">Bạn cần tạo ra gì?</h2>
+<ul>
+<li>Baseline tách lịch sử theo thread; Advanced lưu hồ sơ riêng từng user, đọc lại được sau khi tạo instance mới và nén phần lịch sử cũ.
+</li>
+<li>Hai bảng Standard và Long-Context Stress với 6 chỉ số theo <a href="#contracts">hợp đồng phép đo</a>.
+</li>
+<li>Bốn test cá nhân có assertion thật, cùng log kiểm tra cố định và benchmark chạy từ code của bạn.
+</li>
+<li>Báo cáo đổi tên từ <code>report/individual/MSSV_HoTen.md</code>, giải thích kết quả, correction, chi phí prompt và giới hạn của mô phỏng offline.
+</li></ul>
+<h2 id="start-cau-truc-repo-4">Cấu trúc repo</h2>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Sao chép</button><pre><code>README.md
+docs/                       # quy định, checkpoint, rubric, hướng dẫn, tài liệu tham khảo
+  guide/index.html          # hướng dẫn offline; CSS/JS nằm cạnh, không dùng CDN
+lab/
+  src/                      # code TODO và helper cho sẵn
+  raw-data/                 # 2 dataset cố định của bài memory
+  tests/autograder/         # test cố định, học viên không sửa
+  tests/student/            # 4 test TODO học viên tự viết
+  config/                   # dependency offline/live, pytest, FROZEN, env.example
+  tools/                    # checker và lệnh chạy test
+  results/                  # bằng chứng do học viên chạy thật
+report/individual/          # báo cáo cá nhân</code></pre></div>
+<p>Root chỉ giữ trang bắt đầu và ba thư mục chính, ngoài hai file cấu hình Git ẩn. Chi tiết các file được sửa ở <a href="../../lab/src/README.md">lab/src/README.md</a>. Repo tự chứa dữ liệu, hướng dẫn và test của Track3; không cần checkout bài của track hoặc ngày khác.</p>
+<h2 id="start-kiem-chung-va-nop-bai-5">Kiểm chứng và nộp bài</h2>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Sao chép</button><pre><code>python lab/tools/test_lab.py lab/tests/autograder -q
+python lab/tools/test_lab.py lab/tests/student -q
+python lab/src/benchmark.py</code></pre></div>
+<p>Thang bắt buộc là <strong>100 điểm</strong>; bonus riêng tối đa <strong>+10</strong>, không thay thế phần bắt buộc. Test cố định hỗ trợ kiểm chứng kỹ thuật; TA vẫn đọc code, báo cáo và kiểm tra khả năng giải thích.</p>
+<p>Tên repo khi fork: <code>K5-L34-Track3-DAY18-HoVaTen-MSSV-MemorySystems4Agent</code>. Giữ mã level <code>L34</code> và <code>Track3</code> của đề này. Báo cáo: <code>report/individual/MSSV_HoTen.md</code>. Tự nộp link repo trên LMS bằng tài khoản cá nhân; <a href="#submit">checklist và cách lưu log</a> ghi đầy đủ sản phẩm cần nộp.</p><p class="page-end">Lab 18 · Hướng dẫn offline · Các ô checklist chỉ giúp tự theo dõi, không xác nhận điểm.</p></article>
+<article class="page" id="checkpoints" data-title="Các checkpoint"><div class="source">Nội dung từ <a href="../../docs/CHECKPOINTS.md">docs/CHECKPOINTS.md</a></div><h1 id="checkpoints-checkpoint-day18-track3-memory-systems-for-ai-agent-1">Checkpoint — Day18 Track3: Memory Systems for AI Agent</h1>
+<p>Mỗi checkpoint kết thúc bằng một hành vi quan sát được và một lệnh kiểm tra. Làm theo thứ tự CP1 → CP5; giữ nguyên interface được cấp. <a href="#contracts">Hợp đồng</a> quy định những chi tiết mà test và benchmark cùng sử dụng.</p>
+<h2 id="checkpoints-cp1-luu-ho-so-va-compact-lich-su-30-diem-2">CP1 — Lưu hồ sơ và compact lịch sử · 30 điểm</h2>
+<ul>
+<li><strong>Mục tiêu:</strong> lưu được hồ sơ riêng từng user và nén lịch sử cũ mà vẫn giữ các message gần nhất.
+</li>
+<li><strong>Cần làm:</strong> hoàn thiện <code>lab/src/memory_store.py</code>: estimator, CRUD hồ sơ, trích fact, summary và <code>CompactMemoryManager</code>. Chỉ giữ fact ổn định, xử lý correction và bỏ câu hỏi/nhiễu.
+</li>
+<li><strong>Sản phẩm:</strong> <code>User.md</code> đọc/ghi/sửa được; context có <code>messages</code>, <code>summary</code>, <code>compactions</code>; hai thread không dùng chung lịch sử.
+</li>
+<li><strong>Cần hiểu:</strong> persistent memory khác summary; giữ toàn bộ văn bản cũ trong summary không chứng minh giảm prompt load; đường dẫn user không được thoát khỏi thư mục profile.
+</li>
+<li><strong>Tự kiểm tra:</strong> <code>python lab/tools/test_lab.py lab/tests/autograder -m cp1 -q</code>. Đọc từng assertion lỗi, rồi bổ sung ca kiểm tra riêng trong phần CP5.
+</li></ul>
+<h2 id="checkpoints-cp2-baseline-nho-trong-thread-10-diem-3">CP2 — Baseline nhớ trong thread · 10 điểm</h2>
+<ul>
+<li><strong>Mục tiêu:</strong> tạo đối chứng không có persistent memory.
+</li>
+<li><strong>Cần làm:</strong> hoàn thiện <code>lab/src/agent_baseline.py</code>: <code>reply</code>, <code>_reply_offline</code>, hai bộ đếm token. Cùng thread được dùng lịch sử, thread mới không lấy fact cũ; không tạo hồ sơ.
+</li>
+<li><strong>Sản phẩm:</strong> dict có <code>response</code> là chuỗi; cùng input offline và state ban đầu cho kết quả lặp lại được; counter tăng theo lượt.
+</li>
+<li><strong>Cần hiểu:</strong> user ID không cho phép Baseline mang lịch sử từ thread cũ sang thread mới; token của lượt khác với tổng prompt phải xử lý.
+</li>
+<li><strong>Tự kiểm tra:</strong> <code>python lab/tools/test_lab.py lab/tests/autograder -m cp2 -q</code>. Baseline phải quên ở thread mới nhưng nhớ ở thread đang dùng.
+</li></ul>
+<h2 id="checkpoints-cp3-advanced-nho-qua-phien-va-cap-nhat-fact-25-diem-4">CP3 — Advanced nhớ qua phiên và cập nhật fact · 25 điểm</h2>
+<ul>
+<li><strong>Mục tiêu:</strong> hồi đáp từ hồ sơ bền vững, kết hợp summary và recent messages, không lẫn người dùng.
+</li>
+<li><strong>Cần làm:</strong> hoàn thiện <code>lab/src/agent_advanced.py</code>; trích fact → cập nhật hồ sơ → append user → đo prompt → sinh response → append assistant → cộng counter. Dùng các hàm CP1 thay vì tạo một kho nhớ riêng trong agent.
+</li>
+<li><strong>Sản phẩm:</strong> tạo lại instance rồi hỏi ở thread mới vẫn nhớ; correction thay fact cũ; câu hỏi, chuyến công tác và câu đùa không ghi đè fact thật.
+</li>
+<li><strong>Cần hiểu:</strong> một dict trên RAM chưa phải persistent memory; tên thread phải tách biệt giữa người dùng; câu trả lời liệt kê cả giá trị cũ và mới có thể làm đẹp recall nhưng sai ý nghĩa.
+</li>
+<li><strong>Tự kiểm tra:</strong> <code>python lab/tools/test_lab.py lab/tests/autograder -m cp3 -q</code>. Đối chiếu response với file hồ sơ, không chỉ nhìn chuỗi mong đợi.
+</li></ul>
+<h2 id="checkpoints-cp4-do-hai-agent-tren-cung-giao-thuc-20-diem-5">CP4 — Đo hai agent trên cùng giao thức · 20 điểm</h2>
+<ul>
+<li><strong>Mục tiêu:</strong> tạo hai bảng benchmark có thể chạy lại và so sánh được.
+</li>
+<li><strong>Cần làm:</strong> hoàn thiện <code>lab/src/benchmark.py</code>. Sau từng conversation, hỏi từng câu recall bằng một thread mới riêng; tính cả các lượt recall trong token. Dùng state tạm mới cho từng suite và từng lần chạy.
+</li>
+<li><strong>Sản phẩm:</strong> Standard 10 conversation/101 lượt/14 câu recall; Stress 1 conversation/16 lượt/3 câu recall; mỗi bảng có 2 agent và 6 chỉ số. Không sửa dataset hoặc đưa đáp án kỳ vọng vào agent.
+</li>
+<li><strong>Cần hiểu:</strong> token ước lượng không phải hóa đơn API; recall so khớp chuỗi không đánh giá đầy đủ tính đúng; cần so cùng input và cùng cách đếm.
+</li>
+<li><strong>Tự kiểm tra:</strong> <code>python lab/tools/test_lab.py lab/tests/autograder -m cp4 -q</code>, rồi <code>python lab/src/benchmark.py</code> hai lần. Kết quả offline phải lặp lại với state sạch; giải thích chênh lệch prompt ở stress test.
+</li></ul>
+<h2 id="checkpoints-cp5-tu-kiem-chung-va-bao-cao-15-diem-6">CP5 — Tự kiểm chứng và báo cáo · 15 điểm</h2>
+<ul>
+<li><strong>Mục tiêu:</strong> chứng minh kết quả từ chương trình và tự giải thích quyết định thiết kế.
+</li>
+<li><strong>Cần làm:</strong> hoàn thiện <code>lab/tests/student/test_agents.py</code>; thêm case ngoài dataset nếu cần. Đổi tên và điền báo cáo cá nhân, lưu log theo <a href="#submit">SUBMISSION</a>.
+</li>
+<li><strong>Sản phẩm:</strong> bốn test cốt lõi có assertion thật; log autograder, test cá nhân, benchmark; báo cáo có công thức quality, hai bảng, phân tích correction, compact và khai báo AI/nguồn.
+</li>
+<li><strong>Cần hiểu:</strong> sửa test cố định hoặc checksum để làm xanh không tạo bằng chứng hợp lệ; test cá nhân cần bắt được hành vi sai, không chỉ gọi hàm.
+</li>
+<li><strong>Tự kiểm tra:</strong> <code>python lab/tools/test_lab.py -q</code> và <code>python lab/tools/check_frozen.py</code>. Đối chiếu tổng điểm ở <a href="#rubric">RUBRIC</a>, sau đó push bài và tự nộp link LMS.
+</li></ul><p class="page-end">Lab 18 · Hướng dẫn offline · Các ô checklist chỉ giúp tự theo dõi, không xác nhận điểm.</p></article>
+<article class="page" id="walkthrough" data-title="Hướng dẫn từng bước"><div class="source">Nội dung từ <a href="../../docs/student_guide.md">docs/student_guide.md</a></div><h1 id="walkthrough-huong-dan-thuc-hanh-day18-track3-1">Hướng dẫn thực hành — Day18 Track3</h1>
+<h2 id="walkthrough-chuan-bi-mot-lan-chay-core-offline-2">Chuẩn bị một lần, chạy core offline</h2>
+<p>Mục tiêu bước này là tách lỗi môi trường khỏi phần code bạn chưa viết. Repo cung cấp helper, dataset và test cố định; các hàm TODO là bài làm của bạn. Dùng Python 3.11 trở lên, tạo <code>.venv</code> và kích hoạt theo lệnh trong README. Cài <code>lab/config/requirements.txt</code>, không cài bộ live hay thư viện trong ví dụ để làm phần bắt buộc.</p>
+<h3 id="walkthrough-dau-hieu-moi-truong-da-san-sang-la-gi-3">Dấu hiệu môi trường đã sẵn sàng là gì?</h3>
+<p>Chạy <code>python lab/tools/check_frozen.py</code>, sau đó <code>python lab/tools/test_lab.py --smoke -q</code>. Checker phải khớp toàn bộ file khóa; smoke phải pass. Nếu gặp lỗi import pytest, kiểm tra bạn đang dùng đúng Python của môi trường vừa cài. Nếu PowerShell chặn activate, có thể gọi trực tiếp <code>.venv\Scripts\python.exe</code> thay cho <code>python</code>, không cần thay chính sách toàn máy.</p>
+<p>Sau đó chạy thử <code>python lab/src/benchmark.py</code>. Ở starter chưa làm, lệnh dừng ở <code>NotImplementedError</code>; toàn bộ test cũng có thể fail ở TODO. Smoke xanh chỉ xác nhận đề và môi trường, còn các nhóm <code>cp1</code> đến <code>cp4</code> xác nhận hành vi bài làm. Đọc <a href="#contracts">contracts</a> trước khi viết để tránh làm sai kiểu dữ liệu hoặc phạm vi đếm token.</p>
+<h2 id="walkthrough-cp1-bien-ho-so-va-summary-thanh-hai-lop-nho-rieng-4">CP1: biến hồ sơ và summary thành hai lớp nhớ riêng</h2>
+<p>Persistent memory là file giữ fact qua lần tạo agent mới. Compact memory là phần tóm tắt lịch sử trong một thread để giảm lượng ngữ cảnh lặp lại. Hai lớp phục vụ việc khác nhau: một file hồ sơ không thay việc giữ message gần nhất, còn summary trên RAM không tự tạo khả năng nhớ bền vững. Bắt đầu bằng CRUD để các bước tiếp theo có chỗ ghi và đọc được kiểm chứng.</p>
+<h3 id="walkthrough-lam-sao-biet-compact-dang-nen-that-5">Làm sao biết compact đang nén thật?</h3>
+<p>Viết estimator ổn định và dùng chung ở hai agent. Trong <code>UserProfileStore</code>, xử lý trường hợp chưa có file, tạo thư mục cha khi ghi và bảo vệ đường dẫn user. Hàm edit chỉ thay lần xuất hiện đầu; test cả chuỗi không tìm thấy. Không dùng chung một file cho mọi user, kể cả khi dữ liệu mẫu chỉ có một user trong từng suite.</p>
+<p>Tiếp theo, trích fact từ lời khẳng định. Bỏ câu hỏi; phân biệt nơi ở với địa điểm đi họp, nghề thật với câu đùa. Khi có correction, hồ sơ phải phản ánh fact mới. Có thể lưu ghi chú hoặc field có cấu trúc; lựa chọn nào cũng phải đáp ứng cùng hành vi recall và cập nhật. Helper <code>vi_text.py</code> hỗ trợ chuẩn hóa/tách câu/tìm địa danh, không quyết định thay bạn địa danh nào là nơi ở.</p>
+<p>Cuối cùng triển khai manager: append message, đo lịch sử, tách phần recent và nén phần cũ khi vượt ngưỡng. Kế thừa thông tin từ summary trước đó; đừng tóm tắt lại chỉ phần message vừa loại rồi làm mất mọi fact cũ. Ngưỡng là điều kiện kích hoạt, không bảo đảm một message đơn lẻ luôn vừa ngân sách.</p>
+<p>Chạy <code>python lab/tools/test_lab.py lab/tests/autograder -m cp1 -q</code>. Quan sát đồng thời message, summary và counter. Nếu token giảm chỉ vì xóa mọi nội dung thì bạn chưa chứng minh bảo toàn memory. Khi CRUD và compact độc lập hoạt động, CP2/CP3 mới có thể dùng chúng mà không phải đoán lỗi nằm ở đâu.</p>
+<h2 id="walkthrough-cp2cp3-dung-doi-chung-va-nho-lai-qua-instance-moi-6">CP2–CP3: dựng đối chứng và nhớ lại qua instance mới</h2>
+<p>Baseline giữ message theo thread và không có persistent memory. Nó phải trả lời được thông tin đã nói trong thread hiện tại, nhưng không mang fact sang thread mới dù vẫn cùng user. Nếu Baseline quên cả trong thread cũ, phép so sánh với Advanced mất ý nghĩa. Nếu Baseline đọc hồ sơ từ Advanced, bạn cũng không còn hai hệ thống với phạm vi nhớ khác nhau.</p>
+<h3 id="walkthrough-advanced-phai-doc-nhung-gi-truoc-khi-tra-loi-7">Advanced phải đọc những gì trước khi trả lời?</h3>
+<p>Hoàn thiện Baseline trước, cập nhật token của user và assistant sau mỗi lượt, đồng thời đo prompt theo lịch sử thực sự dùng ở lượt đó. Response phải nằm trong dict theo interface; counter chưa có thread trả 0. Dùng offline xác định để cùng dữ liệu và state đầu cho kết quả lặp lại được.</p>
+<p>Advanced dùng CP1 theo thứ tự: extraction, ghi hồ sơ, append user, tính prompt, sinh response, append assistant và cộng counter. Prompt phải tính profile, summary, recent và message hiện tại đúng một lần. Không cộng cả message hiện tại riêng lần nữa nếu nó đã ở recent. Response offline dùng hồ sơ cho câu hỏi recall, không đọc đáp án benchmark.</p>
+<p>Tạo instance mới từ cùng state rồi hỏi trong thread mới để kiểm tra tính bền vững. Thêm user khác để tìm lỗi lẫn hồ sơ. Dùng một câu đính chính và một câu hỏi chứa địa danh cũ để xem câu hỏi có vô tình ghi đè hồ sơ không. Chỉ tìm thấy chuỗi mới trong response chưa đủ: response liệt kê cả nơi cũ lẫn nơi mới vẫn có thể được điểm recall chuỗi nhưng sai ý nghĩa.</p>
+<p>Chạy <code>python lab/tools/test_lab.py lab/tests/autograder -m &quot;cp2 or cp3&quot; -q</code>. Khi lỗi, lần theo file hồ sơ, context rồi response. Kiểm tra token theo từng lượt thay vì đoán từ bảng tổng cuối; các sai số bỏ lượt hoặc đếm đôi thường khó thấy nếu chỉ nhìn một con số.</p>
+<h2 id="walkthrough-cp4-doc-bang-benchmark-ma-khong-nham-token-voi-chat-luong-8">CP4: đọc bảng benchmark mà không nhầm token với chất lượng</h2>
+<p>Hai agent nhận cùng input và cùng thứ tự hội thoại. Sau từng conversation, hỏi recall ngay tại thời điểm đó, mỗi câu một thread mới riêng. Hồ sơ Advanced được giữ qua các conversation trong cùng suite, còn state của lần chạy hoặc suite khác phải độc lập. Nếu dùng lại <code>state/</code> đã học, kết quả có thể tốt lên dù code không thay đổi.</p>
+<h3 id="walkthrough-sau-cot-phan-anh-nhung-gi-9">Sáu cột phản ánh những gì?</h3>
+<p>Hoàn thiện scoring và runner trong <code>benchmark.py</code>. Recall chuẩn hóa NFC/casefold rồi chấm 0/0.5/1; quality trong 0–5 do bạn định nghĩa và phải mô tả công thức. Hai cột token đều dùng cùng estimator. Token hội thoại cộng user/assistant một lần; prompt cộng lại toàn bộ context thực sự dùng ở từng lượt, vì lịch sử có thể được xử lý nhiều lần. Cộng cả lượt recall ở mọi counter của suite.</p>
+<p>Sử dụng <code>TemporaryDirectory</code> và config thay <code>state_dir</code> cho từng suite để chạy lại không có hồ sơ thừa. Không xóa thư mục runtime thật của người dùng để làm sạch benchmark. <code>expected_contains</code> chỉ đi vào hàm chấm, không đi vào agent. Thống kê memory growth cho tất cả user và compaction cho tất cả training/recall thread.</p>
+<p>Chạy nhóm <code>cp4</code>, sau đó <code>python lab/src/benchmark.py</code> hai lần. Cần có Standard 10 conversation/101 lượt/14 câu recall và Stress 1 conversation/16 lượt/3 câu recall, hai agent và đủ 6 chỉ số. Đối chiếu hai lần chạy và giải thích chênh lệch ngắn/dài trong báo cáo. Không có một bảng số cố định cho mọi thiết kế vì response và heuristic là phần bạn triển khai.</p>
+<p>Offline trong bài là mô phỏng xác định để kiểm chứng memory, không phải phép đo chất lượng một LLM thật hoặc chi phí hóa đơn. Test prompt-load cho thấy nén có giảm lượng context; nó không tự chứng minh summary giữ đủ mọi nội dung. Đọc thêm response, hồ sơ và ca correction để đánh giá phần còn lại.</p>
+<h2 id="walkthrough-cp5-gan-code-log-va-bao-cao-voi-nhau-10">CP5: gắn code, log và báo cáo với nhau</h2>
+<p>Hoàn thiện bốn test trong <code>lab/tests/student/test_agents.py</code>. Dùng <code>tmp_path</code> để mỗi test tự tạo state, ép offline và giảm ngưỡng compact khi cần. Một assertion phải kiểm tra kết quả quan sát được: nội dung file sau edit, recent messages sau compact, response ở thread mới, hoặc tổng prompt ở luồng dài. Chỉ gọi hàm rồi coi không lỗi là pass sẽ bỏ sót nhiều hành vi sai.</p>
+<p>Đổi tên báo cáo theo MSSV/họ tên và điền các mục bằng kết quả của bạn. Lưu log bằng lệnh trong <a href="#submit">SUBMISSION</a>, kiểm tra mã thoát rồi chạy checker lần cuối. Khi dùng pipe để lưu log, giữ mã lỗi Python; không để lệnh ghi log che test fail.</p>
+<p>Nêu rõ công thức quality, cách cộng token, phép đối chứng compact và phần chưa làm được. Khai báo công cụ AI/nguồn đã tham khảo, cùng cách bạn kiểm chứng. Nếu làm bonus, tách log và điểm tự đánh giá khỏi phần bắt buộc, bỏ secret trước khi push. Cuối cùng tự nộp link repo cá nhân trên LMS và giữ commit nộp bài làm mốc để TA tái hiện kết quả.</p><p class="page-end">Lab 18 · Hướng dẫn offline · Các ô checklist chỉ giúp tự theo dõi, không xác nhận điểm.</p></article>
+<article class="page" id="exercises" data-title="Bài tập"><div class="source">Nội dung từ <a href="../../docs/exercises.md">docs/exercises.md</a></div><h1 id="exercises-bai-tap-day18-track3-1">Bài tập — Day18 Track3</h1>
+<h2 id="exercises-cp1-mot-ho-so-that-va-mot-lich-su-that-2">CP1: một hồ sơ thật và một lịch sử thật</h2>
+<p>Hoàn thiện các hàm TODO trong <code>lab/src/memory_store.py</code>. Bắt đầu bằng estimator và CRUD rồi mới nối extraction và compact. Tạo hai user khác nhau để kiểm tra việc ghi của người này không thay nội dung người kia. Khi sửa hồ sơ, cần phân biệt trường hợp chuỗi tìm có mặt và không có mặt.</p>
+<p>Với compact, tạo nhiều message dài, dùng ngưỡng nhỏ và quan sát <code>context()</code>: phần recent phải còn đúng nội dung và thứ tự; summary không rỗng; counter tăng ở đúng thread. Giữ fact từ summary cũ khi nén lần tiếp theo. Chạy nhóm <code>cp1</code> để kiểm tra, nhưng vẫn cần tự đọc summary để xem nó có bỏ mất dữ kiện quan trọng không.</p>
+<h2 id="exercises-cp2cp3-hoi-lai-sau-khi-doi-thread-3">CP2–CP3: hỏi lại sau khi đổi thread</h2>
+<p>Hoàn thiện hai agent. Dạy một tên hoặc nơi ở trong thread đầu, hỏi lại trong thread khác và tạo lại Advanced instance từ cùng <code>state_dir</code>. Baseline phải quên ở thread mới; Advanced phải đọc được hồ sơ đã ghi. Đừng chỉ kiểm tra hai instance đang dùng chung dict trên RAM.</p>
+<p>Thử một user khác, một câu hỏi có chứa địa danh và một câu đính chính. Kiểm tra response không còn khẳng định fact đã hết hiệu lực. Dùng <code>python lab/tools/test_lab.py lab/tests/autograder -m &quot;cp2 or cp3&quot; -q</code>; khi fail, đối chiếu file hồ sơ với context và response.</p>
+<h2 id="exercises-cp4cp5-do-phan-bien-va-nop-bang-chung-4">CP4–CP5: đo, phản biện và nộp bằng chứng</h2>
+<p>Hoàn thiện benchmark theo <a href="#contracts">giao thức</a>; dùng đúng thứ tự conversation và thread recall mới riêng cho từng câu. Viết bốn test cá nhân vào các hàm đã có, sử dụng <code>tmp_path</code> để không phụ thuộc state của máy. Không dùng output có sẵn hoặc bảng ví dụ làm số liệu.</p>
+<p>Chạy toàn bộ test, benchmark hai lần và điền báo cáo. Giải thích trường hợp Advanced tốn hơn ở hội thoại ngắn, sự khác biệt giữa token hội thoại và token prompt, cùng rủi ro summary/profile giữ sai fact. Các đề mục trong báo cáo và checklist <a href="#submit">SUBMISSION</a> xác định sản phẩm cần nộp.</p><p class="page-end">Lab 18 · Hướng dẫn offline · Các ô checklist chỉ giúp tự theo dõi, không xác nhận điểm.</p></article>
+<article class="page" id="contracts" data-title="Hợp đồng và phép đo"><div class="source">Nội dung từ <a href="../../docs/contracts.md">docs/contracts.md</a></div><h1 id="contracts-hop-dong-va-phep-do-day18-track3-1">Hợp đồng và phép đo — Day18 Track3</h1>
+<h2 id="contracts-interface-nao-can-giu-2">Interface nào cần giữ?</h2>
+<p>Giữ tên lớp, hàm, chữ ký trong scaffold và field <code>LabConfig</code>. Có thể thêm helper trong module được phép sửa. Hai agent nhận <code>(config, force_offline)</code> và <code>reply(user_id, thread_id, message)</code> trả dict có <code>response</code> là chuỗi. Counter trả số nguyên không âm; thread chưa có lượt trả 0. Với cùng input và state ban đầu, offline phải xác định và không gọi mạng.</p>
+<p><code>UserProfileStore</code> ánh xạ mỗi user tới một <code>User.md</code> riêng dưới <code>root_dir</code>. Được từ chối ID không an toàn bằng <code>ValueError</code> hoặc chuẩn hóa mà vẫn tránh ghi thoát root. Không để hai user hợp lệ khác nhau dùng chung file. <code>edit_text</code> thay đúng một lần xuất hiện, trả bool; không thấy chuỗi tìm thì trả False. Đọc user chưa có file trả chuỗi rỗng hoặc hồ sơ mặc định không có fact.</p>
+<p><code>extract_profile_updates</code> trả dict chuỗi → chuỗi. <code>PROFILE_FIELDS</code> là gợi ý; có thể giữ ghi chú nguyên văn thay vì schema cứng, miễn recall/correction đúng. Không lưu câu hỏi thành fact. Nhiễu như nơi đi họp hoặc câu đùa không được thay nơi ở/nghề thật.</p>
+<h2 id="contracts-compact-phai-bao-toan-gi-3">Compact phải bảo toàn gì?</h2>
+<p><code>context(thread_id)</code> trả dict gồm <code>messages</code> (list dict <code>role</code>, <code>content</code>), <code>summary</code> (str), <code>compactions</code> (int). <code>append</code> giữ tối đa phần recent theo <code>keep_messages</code> khi compact; phần tin nhắn cũ chuyển vào summary, giữ thông tin summary trước đó. Chỉ tăng counter khi thực sự có phần lịch sử cũ được nén; thread khác không dùng chung counter hay message.</p>
+<p><code>threshold_tokens</code> là ngưỡng kích hoạt, không phải trần token tuyệt đối khi một message quá dài hoặc phần recent đã vượt ngưỡng. Đo context bằng cùng estimator, tính cả summary. Sau compact cần giữ chính xác các message recent; summary phải ngắn hơn phần lịch sử thay thế trong thử nghiệm dài và vẫn giữ các fact cần truy xuất. Việc cắt bỏ toàn bộ lịch sử để giảm token sẽ không đủ điểm về tính đúng.</p>
+<h2 id="contracts-sau-chi-so-duoc-tinh-ra-sao-4">Sáu chỉ số được tính ra sao?</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr><th scope="col">Chỉ số</th><th scope="col">Phạm vi bắt buộc</th></tr>
+</thead>
+<tbody>
+<tr><td>Agent tokens only</td><td>Tổng ước lượng user + assistant của tất cả lượt, gồm cả lượt recall; không cộng phần lịch sử lặp lại</td></tr>
+<tr><td>Prompt tokens processed</td><td>Tổng context thực sự dùng ở mọi lượt: system nếu có, profile, summary, lịch sử/recent và user hiện tại đúng một lần</td></tr>
+<tr><td>Cross-session recall</td><td>Trung bình điểm từng câu recall: đủ tất cả chuỗi kỳ vọng = 1, một phần = 0.5, không có = 0; expected rỗng = 0</td></tr>
+<tr><td>Response quality</td><td>Heuristic do học viên định nghĩa, trong 0–5; ghi công thức và giới hạn, không gọi đây là đánh giá ngữ nghĩa của model thật</td></tr>
+<tr><td>Memory growth (bytes)</td><td>Tổng kích thước profile của các user trong suite sau trừ trước; Baseline = 0</td></tr>
+<tr><td>Compactions</td><td>Tổng số lần compact ở các thread của suite, gồm cả thread recall</td></tr>
+</tbody>
+</table></div>
+<p>Recall chuẩn hóa Unicode NFC và <code>casefold()</code> trước khi so khớp. Một response có chuỗi đúng vẫn có thể chứa fact cũ sai; vì vậy test correction kiểm tra cả giá trị không được xuất hiện. Không cho agent đọc <code>expected_contains</code>; chỉ hàm chấm mới dùng danh sách đó.</p>
+<h2 id="contracts-giao-thuc-benchmark-thong-nhat-5">Giao thức benchmark thống nhất</h2>
+<ol start="1">
+<li>Khởi tạo agent mới và thư mục state tạm mới cho từng suite. Baseline và Advanced nhận cùng conversations theo cùng thứ tự.
+</li>
+<li>Nạp các <code>turns</code> của một conversation vào training thread riêng. Ngay sau conversation đó, hỏi các câu recall; mỗi câu dùng một thread mới chưa có message nào.
+</li>
+<li>Cộng token/prompt/compact của toàn bộ training và recall threads. Lấy memory growth cho toàn bộ user trong suite.
+</li>
+<li>Tiếp tục conversation kế tiếp, cho phép cùng user tiếp tục dùng hồ sơ đã học trong suite. Không xóa hồ sơ giữa các conversation của cùng suite.
+</li>
+<li>In Standard và Stress, mỗi bảng gồm Baseline/Advanced và đủ sáu chỉ số. State tạm tự dọn khi xong; lần chạy sau bắt đầu sạch.
+</li></ol>
+<p>Hai dataset phải giữ nguyên byte của bản đề. Standard có 10 conversation, 101 lượt và 14 câu recall; Stress có 1 conversation, 16 lượt và 3 câu recall. User của hai suite khác nhau nhưng vẫn phải tạo state riêng để kết quả không lệ thuộc cách chạy.</p><p class="page-end">Lab 18 · Hướng dẫn offline · Các ô checklist chỉ giúp tự theo dõi, không xác nhận điểm.</p></article>
+<article class="page" id="rubric" data-title="Rubric và điểm"><div class="source">Nội dung từ <a href="../../docs/RUBRIC.md">docs/RUBRIC.md</a></div><h1 id="rubric-rubric-day18-track3-memory-systems-for-ai-agent-1">Rubric — Day18 Track3: Memory Systems for AI Agent</h1>
+<h2 id="rubric-diem-bat-buoc-100-diem-2">Điểm bắt buộc · 100 điểm</h2>
+<p>Chấm từng tiêu chí dựa trên code, test chạy thật và báo cáo. Trong mỗi tiêu chí, chỉ ghi nhận hành vi có bằng chứng; phần chưa làm hoặc kết quả không tái hiện được nhận 0 ở phần tương ứng. Test cố định không thay việc đọc code hay vấn đáp.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr><th scope="col">Mã</th><th scope="col">Checkpoint và tiêu chí</th><th scope="col">Điểm</th><th scope="col">Bằng chứng</th><th scope="col">Điều kiện và lỗi mất điểm</th></tr>
+</thead>
+<tbody>
+<tr><td>C1</td><td>CP1 — estimator dùng chung, ổn định</td><td>5</td><td><code>memory_store.py</code>, test <code>cp1</code></td><td>0 cho chuỗi rỗng; chuỗi có nội dung cho số nguyên dương; không đổi cách đếm giữa agent</td></tr>
+<tr><td>C2</td><td>CP1 — CRUD hồ sơ và đường dẫn user</td><td>10</td><td><code>UserProfileStore</code>, test CRUD/isolation/path</td><td>Đọc lại đúng, edit một lần; không ghi ra ngoài thư mục, không lẫn hai user</td></tr>
+<tr><td>C3</td><td>CP1 — compact có tác dụng</td><td>15</td><td>manager, summary, test trigger/recent/prompt-load</td><td>Giữ recent messages; summary có nội dung, kế thừa memory cũ; counter đúng theo thread; giảm prompt ở luồng dài</td></tr>
+<tr><td>C4</td><td>CP2 — Baseline và counter</td><td>10</td><td><code>agent_baseline.py</code>, test <code>cp2</code></td><td>Nhớ cùng thread, quên thread mới; không tạo <code>User.md</code>; token/prompt không bỏ lượt</td></tr>
+<tr><td>C5</td><td>CP3 — persistent recall</td><td>15</td><td><code>agent_advanced.py</code>, test <code>cp3</code></td><td>Đọc lại sau instance mới; prompt gồm profile, summary và recent; không chỉ lưu fact trong RAM</td></tr>
+<tr><td>C6</td><td>CP3 — correction, nhiễu, tách user</td><td>10</td><td>test correction/isolation, báo cáo</td><td>Fact mới thay fact cũ; không lưu câu hỏi, nơi đi họp hoặc câu đùa thành fact thật</td></tr>
+<tr><td>C7</td><td>CP4 — định nghĩa chỉ số</td><td>10</td><td>hàm scoring, bảng và công thức quality</td><td>Recall 0/0.5/1; quality trong 0–5; đủ 6 cột, dùng cùng estimator, ghi rõ phạm vi phép đo</td></tr>
+<tr><td>C8</td><td>CP4 — giao thức benchmark</td><td>10</td><td>runner, test spy, hai lần chạy benchmark</td><td>Cùng input; recall ngay sau từng conversation, mỗi câu một thread mới; tính cả recall, state sạch, không đọc expected vào agent</td></tr>
+<tr><td>C9</td><td>CP5 — test cá nhân</td><td>5</td><td><code>lab/tests/student/test_agents.py</code>, log</td><td>Cả 4 test có assertion kiểm tra kết quả; không xóa/skip test hoặc chỉ <code>assert True</code></td></tr>
+<tr><td>C10</td><td>CP5 — báo cáo và bằng chứng</td><td>10</td><td><code>report/individual/MSSV_HoTen.md</code>, <code>lab/results/</code></td><td>Đúng tên, hai bảng, trade-off ngắn/dài, memory growth, giới hạn heuristic, AI/nguồn; thiếu mục trừ phần tương ứng</td></tr>
+<tr><td></td><td><strong>Tổng bắt buộc</strong></td><td><strong>100</strong></td><td></td><td></td></tr>
+</tbody>
+</table></div>
+<p>Correction và entity/fact cần thiết cho recall thuộc phần bắt buộc. Không cộng bonus lần nữa cho việc vừa đáp ứng C5/C6. Không tự suy từ số test pass ra điểm đầy đủ của một tiêu chí.</p>
+<h2 id="rubric-bonus-rieng-toi-da-10-diem-3">Bonus riêng · tối đa +10 điểm</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr><th scope="col">Mã</th><th scope="col">Mở rộng</th><th scope="col">Tối đa</th><th scope="col">Bằng chứng cần có</th></tr>
+</thead>
+<tbody>
+<tr><td>B1</td><td>Confidence threshold có tác dụng</td><td>+3</td><td>Case tin cậy thấp/cao; so trước/sau, không chỉ khai một biến config</td></tr>
+<tr><td>B2</td><td>Memory decay có kiểm soát</td><td>+3</td><td>Test thời gian/tần suất xác định, giải thích tác động recall và nguy cơ quên fact còn đúng</td></tr>
+<tr><td>B3</td><td>Live mode</td><td>+4</td><td>Code dùng provider config, log đã bỏ secret, so offline/live và nêu chi phí/rủi ro; không yêu cầu người chấm có API key để chạy core</td></tr>
+</tbody>
+</table></div>
+<p>Ghi riêng <code>điểm bắt buộc/100</code> và <code>bonus/10</code>. Bonus chỉ ghi nhận tính năng chạy được, có phép đối chứng và giải thích; không bù một phần bắt buộc chưa hoàn thành. Cách quy đổi cuối cùng theo hệ thống điểm của lớp.</p>
+<h2 id="rubric-tinh-hop-le-cua-bang-chung-4">Tính hợp lệ của bằng chứng</h2>
+<p>Log phải đến từ code đã nộp. Sao chép, làm thay hoặc bịa bằng chứng xử lý theo quy định lớp. Sửa file khóa hoặc <code>FROZEN.sha256</code> nhằm thay đổi phép kiểm/chấm bị 0 điểm toàn bài; coach đối chiếu bản đề tin cậy. Lỗi hạ tầng phải báo kèm cách tái hiện, không tự sửa test để né lỗi.</p><p class="page-end">Lab 18 · Hướng dẫn offline · Các ô checklist chỉ giúp tự theo dõi, không xác nhận điểm.</p></article>
+<article class="page" id="rules" data-title="Quy định và FROZEN"><div class="source">Nội dung từ <a href="../../docs/RULES.md">docs/RULES.md</a></div><h1 id="rules-quy-dinh-day18-track3-memory-systems-for-ai-agent-1">Quy định — Day18 Track3: Memory Systems for AI Agent</h1>
+<h2 id="rules-lam-ca-nhan-va-su-dung-ai-2">Làm cá nhân và sử dụng AI</h2>
+<p>Đây là bài cá nhân. Được trao đổi khái niệm, cách đọc lỗi và dùng AI để hỏi kiến thức, nhận gợi ý code hoặc chẩn đoán lỗi. Bạn phải tự kiểm chứng, hiểu và giải thích code nộp. Ghi công cụ AI, phần hỗ trợ và nguồn tham khảo trong báo cáo. Không nhận bài làm thay, sao chép bài người khác, bịa log hay nhờ AI viết kết quả chưa chạy.</p>
+<h2 id="rules-pham-vi-duoc-sua-3">Phạm vi được sửa</h2>
+<p>Bạn sửa bốn module <code>memory_store.py</code>, <code>agent_baseline.py</code>, <code>agent_advanced.py</code>, <code>benchmark.py</code> trong <code>lab/src/</code>; hoàn thiện <code>lab/tests/student/test_agents.py</code>, thêm test cá nhân trong cùng thư mục; điền báo cáo và thêm kết quả ở <code>lab/results/</code>. Giữ tên lớp, hàm, chữ ký và field <code>LabConfig</code> được cấp. Mở rộng có thể thêm helper trong các module được phép sửa.</p>
+<p>Không sửa raw-data, helper cho sẵn, autograder, conftest, checker, dependency hoặc hướng dẫn được khóa để thay đổi cách chấm. Không đọc <code>expected_contains</code> từ agent hay viết rule chỉ khớp câu chữ dataset. Người chấm có thể dùng hội thoại với tên, user ID, correction và cách diễn đạt khác.</p>
+<h2 id="rules-file-khoa-va-cach-xu-ly-loi-4">File khóa và cách xử lý lỗi</h2>
+<p><code>lab/config/FROZEN.sha256</code> liệt kê SHA-256 của hạ tầng, dữ liệu và tài liệu đề. Chạy <code>python lab/tools/check_frozen.py</code> từ root. <code>.gitattributes</code> giữ LF cho code/tài liệu; hai JSON đầu vào được đánh dấu <code>-text</code> để giữ nguyên byte CRLF của nguồn. Hash vì vậy nhất quán trên Windows/Linux. Khi lỗi, khôi phục từ bản đề tin cậy; không tự cập nhật manifest. Nếu lỗi thuộc hạ tầng, báo coach/TA kèm commit, môi trường, lệnh và thông báo lỗi.</p>
+<p>Sửa file khóa hoặc manifest để đổi phép kiểm/chấm bị <strong>0 điểm toàn bài</strong>. Coach đối chiếu manifest của bản phát hành, không tin manifest tự tạo trong bài nộp. Checksum phát hiện thay đổi so với manifest, không xác thực tác giả hoặc ngăn việc sửa đồng thời checker và manifest. Báo cáo đã đổi tên và output học viên không bị khóa.</p>
+<h2 id="rules-secret-du-lieu-va-phan-live-5">Secret, dữ liệu và phần live</h2>
+<p>Core chạy offline và không cần API key. Không commit <code>.env</code>, token, mật khẩu, dữ liệu thật của người dùng hoặc hồ sơ người khác. Nếu làm bonus live, copy <code>lab/config/env.example</code> thành <code>.env</code> ở root, đặt secret qua biến môi trường và chỉ cài dependency live trong môi trường riêng. Không gửi dữ liệu cá nhân thật vào demo. Xóa secret khỏi log/notebook trước khi push; <code>.gitignore</code> không xóa secret đã nằm trong lịch sử Git.</p>
+<h2 id="rules-deadline-nop-muon-va-sua-sau-han-6">Deadline, nộp muộn và sửa sau hạn</h2>
+<p>Deadline mặc định <strong>23:59 GMT+7 ngày tổ chức lab</strong>, ngày cụ thể theo lịch Track3 trên LMS. Coach có thể thông báo ngoại lệ/gia hạn trong phạm vi 48 giờ theo quy ước chung. Mức trừ điểm muộn theo coach/LMS; hai chuẩn không ấn định một tỷ lệ phần trăm chung nên bài này không tự thêm mức phạt.</p>
+<p>Mỗi cá nhân tự nộp link repo trên LMS. Giữ commit đã nộp làm mốc; sửa sau hạn phải ghi commit mới và báo coach/TA để xác định phiên bản được chấm. Không sửa lịch sử hoặc log để che thời điểm thay đổi. Lỗi kỹ thuật không tự động gia hạn.</p><p class="page-end">Lab 18 · Hướng dẫn offline · Các ô checklist chỉ giúp tự theo dõi, không xác nhận điểm.</p></article>
+<article class="page" id="submit" data-title="Đặt tên và nộp bài"><div class="source">Nội dung từ <a href="../../docs/SUBMISSION.md">docs/SUBMISSION.md</a></div><h1 id="submit-nop-bai-day18-track3-memory-systems-for-ai-agent-1">Nộp bài — Day18 Track3: Memory Systems for AI Agent</h1>
+<h2 id="submit-fork-va-dat-ten-the-nao-2">Fork và đặt tên thế nào?</h2>
+<p>Đây là bài cá nhân. Fork <a href="https://github.com/VinUni-AI20k/K5-L34-Track3-DAY18-MemorySystems4Agent" target="_blank" rel="noopener noreferrer">repo đề bài</a>, đặt tên repo bài nộp theo mẫu:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Sao chép</button><pre><code>K5-L34-Track3-DAY18-HoVaTen-MSSV-MemorySystems4Agent</code></pre></div>
+<p>Ví dụ minh họa: <code>K5-L34-Track3-DAY18-NguyenVanAn-20241234-MemorySystems4Agent</code>. Tên không dấu, không khoảng trắng; giữ <code>L34</code>, <code>Track3</code>, <code>DAY18</code> theo đề này. Đặt thư mục checkout cùng tên để dễ nhận diện. Không cần <code>TEAM.md</code> hoặc báo cáo nhóm.</p>
+<p>Đổi tên <code>report/individual/MSSV_HoTen.md</code> thành báo cáo mang MSSV và họ tên của bạn, ví dụ <code>report/individual/20241234_NguyenVanAn.md</code>. Không nộp báo cáo ở <code>REPORT.md</code> ngoài root.</p>
+<h2 id="submit-san-pham-phai-co-3">Sản phẩm phải có</h2>
+<ol start="1">
+<li>Code tự làm ở <code>lab/src/</code>, giữ interface scaffold.
+</li>
+<li>Bốn test cá nhân hoàn thiện ở <code>lab/tests/student/test_agents.py</code> và test ngoài dataset nếu bổ sung.
+</li>
+<li>Báo cáo cá nhân có hai bảng benchmark, công thức quality, thiết kế ba lớp memory, correction, phân tích token/memory và giới hạn offline.
+</li>
+<li>Log chạy thật: <code>lab/results/pytest-core.txt</code>, <code>pytest-student.txt</code>, <code>benchmark.txt</code>. Nếu làm bonus, thêm log riêng đã loại secret và mô tả cách tái hiện.
+</li></ol>
+<h2 id="submit-kiem-tra-va-luu-log-4">Kiểm tra và lưu log</h2>
+<p>Từ root repo trong môi trường đã kích hoạt, chạy checker trước. Lưu log cho từng lệnh; nếu một lệnh fail, đọc lỗi và sửa trước khi nộp, không sửa tay log.</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Sao chép</button><pre><code>python lab/tools/check_frozen.py
+python lab/tools/test_lab.py lab/tests/autograder -q 2&gt;&amp;1 | Tee-Object lab/results/pytest-core.txt
+python lab/tools/test_lab.py lab/tests/student -q 2&gt;&amp;1 | Tee-Object lab/results/pytest-student.txt
+python lab/src/benchmark.py 2&gt;&amp;1 | Tee-Object lab/results/benchmark.txt</code></pre></div>
+<p>Trong PowerShell, đọc <code>$LASTEXITCODE</code> ngay sau từng lệnh; phải là 0 khi hoàn thành. Với Bash, bật <code>pipefail</code> để <code>tee</code> không che mã lỗi Python:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Sao chép</button><pre><code>set -o pipefail
+python lab/tools/check_frozen.py
+python lab/tools/test_lab.py lab/tests/autograder -q 2&gt;&amp;1 | tee lab/results/pytest-core.txt
+python lab/tools/test_lab.py lab/tests/student -q 2&gt;&amp;1 | tee lab/results/pytest-student.txt
+python lab/src/benchmark.py 2&gt;&amp;1 | tee lab/results/benchmark.txt</code></pre></div>
+<p>Chạy thêm <code>python lab/tools/test_lab.py -q</code> để kiểm tra toàn bộ và chạy benchmark lần nữa để đối chiếu tính lặp lại. Bảng cần đủ Standard/Stress, Baseline/Advanced và sáu chỉ số. Kết quả browser/checklist HTML không thay cho output Python. Báo cáo ghi commit của code đã chạy và các giới hạn còn lại.</p>
+<h2 id="submit-nop-o-dau-luc-nao-5">Nộp ở đâu, lúc nào?</h2>
+<p>Push lên repo cá nhân hoặc GitHub Classroom của lớp, rồi <strong>tự nộp link repo trên LMS bằng tài khoản cá nhân</strong>. Lấy link lớp và ngày tổ chức từ coach/LMS; repo không chứa một URL LMS riêng. Mặc định chốt <strong>23:59 GMT+7 ngày tổ chức lab</strong>; thông báo riêng của coach/LMS được ưu tiên, ngoại lệ/gia hạn trong phạm vi 48 giờ theo quy ước. Nộp muộn và sửa sau hạn theo <a href="#rules">RULES</a>.</p>
+<h2 id="submit-checklist-truoc-khi-nop-6">Checklist trước khi nộp</h2>
+<ul>
+<li><label class="check-label"><input type="checkbox"><span>Repo đúng mẫu cá nhân, giữ Track3 và DAY18.</span></label>
+</li>
+<li><label class="check-label"><input type="checkbox"><span>Đã đổi tên và điền báo cáo <code>MSSV_HoTen.md</code>.</span></label>
+</li>
+<li><label class="check-label"><input type="checkbox"><span>Core test, test cá nhân và benchmark đều chạy thành công trên code đã nộp.</span></label>
+</li>
+<li><label class="check-label"><input type="checkbox"><span>Hai bảng benchmark có đủ 6 chỉ số; chạy lại với state sạch cho kết quả lặp lại.</span></label>
+</li>
+<li><label class="check-label"><input type="checkbox"><span><code>python lab/tools/check_frozen.py</code> báo OK; không sửa manifest để hợp thức hóa thay đổi.</span></label>
+</li>
+<li><label class="check-label"><input type="checkbox"><span>Log thật, gắn với commit; không dùng số liệu ví dụ làm kết quả của mình.</span></label>
+</li>
+<li><label class="check-label"><input type="checkbox"><span>Không commit <code>.env</code>, API key, <code>.venv</code>, cache hoặc hồ sơ runtime.</span></label>
+</li>
+<li><label class="check-label"><input type="checkbox"><span>Đã push và tự nộp link trên LMS trước hạn.</span></label>
+</li></ul><p class="page-end">Lab 18 · Hướng dẫn offline · Các ô checklist chỉ giúp tự theo dõi, không xác nhận điểm.</p></article>
+<article class="page" id="report" data-title="Mẫu báo cáo"><div class="source">Nội dung từ <a href="../../report/individual/MSSV_HoTen.md">report/individual/MSSV_HoTen.md</a></div><h1 id="report-bao-cao-ca-nhan-day18-track3-memory-systems-for-ai-agent-1">Báo cáo cá nhân — Day18 Track3: Memory Systems for AI Agent</h1>
+<h2 id="report-thong-tin-va-cach-tai-hien-2">Thông tin và cách tái hiện</h2>
+<ul>
+<li>Họ và tên: [điền họ tên]
+</li>
+<li>MSSV: [điền MSSV]
+</li>
+<li>Link repo và commit code đã chạy: [điền link/commit]
+</li>
+<li>Python, hệ điều hành, lệnh cài đặt và chạy: [điền môi trường thực tế]
+</li></ul>
+<p>Đổi tên file thành <code>MSSV_HoTen.md</code>. Các ô dưới đây là chỗ học viên điền; chưa có số liệu chạy bài trong template.</p>
+<h2 id="report-thiet-ke-cp1cp3-3">Thiết kế CP1–CP3</h2>
+<p>[Mô tả cách tách short-term, User.md và compact; estimator; định dạng hồ sơ; xử lý correction/nhiễu; tách user/thread; bảo vệ đường dẫn. Dẫn tới hàm do bạn triển khai.]</p>
+<h2 id="report-hai-bang-benchmark-cp4-4">Hai bảng benchmark CP4</h2>
+<p>[Dán bảng Standard và bảng Stress từ log chạy thật, mỗi bảng có Baseline/Advanced và đủ sáu chỉ số. Dẫn tới <code>lab/results/benchmark.txt</code>.]</p>
+<p>[Ghi công thức quality 0–5, cách chuẩn hóa recall, phạm vi cộng token/prompt/compact và cách bắt đầu suite với state sạch. Đối chiếu hai lần chạy.]</p>
+<h2 id="report-phan-tich-va-test-cp5-5">Phân tích và test CP5</h2>
+<p>[Giải thích recall qua instance mới; tại sao Advanced có thể tốn token hơn ở hội thoại ngắn; compact thay đổi prompt load thế nào ở thread dài; memory growth, fact sai, summary mất thông tin và giới hạn so khớp chuỗi.]</p>
+<p>[Mô tả bốn test cá nhân và ca ngoài dataset; dẫn log core/student. Nêu một lỗi bạn đã tìm được, cách sửa và bằng chứng kiểm lại.]</p>
+<h2 id="report-bonus-va-tu-danh-gia-6">Bonus và tự đánh giá</h2>
+<p>[Nếu không làm bonus, ghi không thực hiện. Nếu có, ghi tính năng, đối chứng, lợi ích/rủi ro và log đã loại secret. Tự chấm C1–C10/100 và B1–B3/10 riêng; nêu phần còn thiếu.]</p>
+<h2 id="report-ai-tai-lieu-tham-khao-va-kho-khan-7">AI, tài liệu tham khảo và khó khăn</h2>
+<p>[Khai công cụ AI và phần hỗ trợ, nguồn tham khảo, cách tự kiểm chứng; nêu khó khăn và quyết định bạn tự giải thích được.]</p><p class="page-end">Lab 18 · Hướng dẫn offline · Các ô checklist chỉ giúp tự theo dõi, không xác nhận điểm.</p></article>
+<article class="page" id="references" data-title="Tài liệu và ví dụ"><div class="source">Nội dung từ <a href="../../docs/references/README.md">docs/references/README.md</a></div><h1 id="references-tai-lieu-va-vi-du-day18-track3-1">Tài liệu và ví dụ — Day18 Track3</h1>
+<h2 id="references-pham-vi-cua-bai-bat-buoc-2">Phạm vi của bài bắt buộc</h2>
+<p>Core là mô phỏng offline xác định về short-term, hồ sơ Markdown và compact memory. Token được ước lượng bằng một hàm chung; quality dùng heuristic do học viên giải thích. Kết quả không đại diện chất lượng ngữ nghĩa hay hóa đơn của LLM thật. Hai dataset là dữ liệu giả lập và được giữ nguyên trong <code>lab/raw-data/</code>.</p>
+<p>Đọc <a href="#contracts">hợp đồng và phép đo</a> để biết định nghĩa chuẩn của bài. Các helper provider chỉ phục vụ bonus; cài core không tải SDK live hoặc khởi động dịch vụ.</p>
+<h2 id="references-vi-du-tuy-chon-3">Ví dụ tùy chọn</h2>
+<p><a href="../references/examples/README.md">examples/README.md</a> hướng dẫn Mem0/Gemini và LangGraph/Redis/Chroma. Đây là mã tham khảo, không chấm điểm, không thay code tự làm; dependency riêng, cần mạng/dịch vụ/API key và có thể phát sinh phí. Không dùng dữ liệu người dùng thật.</p>
+<p>Ví dụ ngoài core chưa được xác nhận bằng cuộc gọi API ở bản phát hành này. Người làm bonus phải chọn model đang được tài khoản hỗ trợ qua biến môi trường và tự kiểm tra phiên bản thư viện/dịch vụ; không suy rằng smoke core xanh xác nhận các demo live hoạt động.</p>
+<h2 id="references-hai-chuan-to-chuc-repo-4">Hai chuẩn tổ chức repo</h2>
+<ul>
+<li><a href="https://github.com/khvavuong/skeleton-lab" target="_blank" rel="noopener noreferrer">skeleton-lab</a>: checklist, rubric theo checkpoint và báo cáo cá nhân <code>report/individual/MSSV_HoTen.md</code>.
+</li>
+<li><a href="https://docs.google.com/document/d/1B8_fm3z2rF3puF3ehDucY5ZThoDqWEu2QV7tPaaq13g/edit" target="_blank" rel="noopener noreferrer">Quy ước chung repo lab và bài nộp</a>: mã khóa/level/track/day, tên repo bài nộp, mỗi cá nhân tự nộp LMS, mặc định 23:59 GMT+7 ngày lab và bonus riêng tối đa 10.
+</li></ul>
+<p>Theo yêu cầu sắp xếp gọn của chủ bài, năm tài liệu vẫn giữ tên chuẩn nhưng bốn tài liệu chi tiết nằm trong <code>docs/</code>, code/data/test/config nằm trong <code>lab/</code>. Repo hiện tại dùng mã <code>L34</code>; tên bài nộp giữ nguyên mã đó. Không tự đổi remote hoặc đổi mã level thành một lớp khác.</p>
+<h2 id="references-kiem-tra-ban-de-5">Kiểm tra bản đề</h2>
+<p><a href="../VALIDATION.md">Kết quả kiểm tra local</a> ghi phạm vi đã kiểm chứng và phần live chưa được chạy. Học viên vẫn phải tự tạo log từ bài làm của mình.</p><p class="page-end">Lab 18 · Hướng dẫn offline · Các ô checklist chỉ giúp tự theo dõi, không xác nhận điểm.</p></article><footer class="pager"><button id="prev" type="button">Mục trước</button><span id="position">1 / 10</span><button id="next" type="button">Mục tiếp</button></footer></main></div>
+<script src="app.js"></script></body></html>

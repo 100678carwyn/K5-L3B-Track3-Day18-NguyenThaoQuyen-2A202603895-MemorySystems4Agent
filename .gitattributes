@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
+lab/raw-data/*.json -text whitespace=cr-at-eol
