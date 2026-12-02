@@ -88,3 +88,76 @@ def test_b2_disabled_by_default_keeps_fact_and_writes_no_meta(tmp_path: Path) ->
         agent.reply("u", "t", f"Hôm nay trời đẹp {i}.")
     assert agent.profile_store.facts("u")["name"] == "An"
     assert not agent.profile_store.meta_path("u").exists()
+
+
+# --- B3: live mode (DeepSeek qua provider `custom`) ---------------------------
+# Không gọi mạng: thay chat model bằng model giả ghi lại prompt và trả usage_metadata.
+
+
+class FakeChatModel:
+    def __init__(self, reply: str = "Bạn tên Bảo Châu.") -> None:
+        self.reply = reply
+        self.prompts: list[list] = []
+
+    def invoke(self, messages):
+        import pytest
+
+        pytest.importorskip("langchain_core")
+        from langchain_core.messages import AIMessage
+
+        self.prompts.append(messages)
+        return AIMessage(
+            content=self.reply,
+            usage_metadata={"input_tokens": 111, "output_tokens": 7, "total_tokens": 118},
+        )
+
+
+def _live(agent, fake: FakeChatModel):
+    agent.langchain_agent = fake
+    return agent
+
+
+def test_b3_deepseek_env_enables_live_and_force_offline_wins(tmp_path: Path, monkeypatch) -> None:
+    import agent_advanced
+
+    # Không import SDK thật (test hạ tầng yêu cầu langchain_openai vẫn lazy): stub build_chat_model.
+    built = []
+    monkeypatch.setattr(agent_advanced, "build_chat_model", lambda cfg: built.append(cfg) or FakeChatModel())
+    monkeypatch.setenv("LAB_FORCE_OFFLINE", "0")
+    monkeypatch.setenv("LLM_PROVIDER", "custom")
+    monkeypatch.setenv("LLM_MODEL", "deepseek-chat")
+    monkeypatch.setenv("CUSTOM_BASE_URL", "https://api.deepseek.com")
+    monkeypatch.setenv("CUSTOM_API_KEY", "sk-test-not-real")
+    monkeypatch.setenv("LAB_STATE_DIR", str(tmp_path / "state"))
+    config = load_config(tmp_path)
+    assert config.live_mode and config.model.model_name == "deepseek-chat"
+
+    live = AdvancedAgent(config)
+    assert live.langchain_agent is not None
+    assert built[0].provider == "custom" and built[0].base_url == "https://api.deepseek.com"
+    assert built[0].api_key == "sk-test-not-real"
+    # force_offline (benchmark, test core) luôn thắng cấu hình live.
+    assert AdvancedAgent(config, force_offline=True).langchain_agent is None
+
+
+def test_b3_advanced_live_prompt_has_memory_layers_and_uses_provider_usage(tmp_path: Path) -> None:
+    from agent_baseline import BaselineAgent
+
+    config = make_config(tmp_path, 0.7)
+    advanced = _live(AdvancedAgent(config, force_offline=True), FakeChatModel())
+    advanced.reply("u", "train", "Mình tên là Bảo Châu, sống ở Cần Thơ.")
+    fake = FakeChatModel()
+    fresh = _live(AdvancedAgent(config, force_offline=True), fake)  # instance mới, thread mới
+    result = fresh.reply("u", "recall", "Mình tên gì?")
+
+    assert result["mode"] == "live" and result["response"] == "Bạn tên Bảo Châu."
+    assert result["prompt_tokens"] == 111  # số provider báo, không phải estimator
+    system = fake.prompts[0][0].content
+    assert "Bảo Châu" in system and "Cần Thơ" in system  # User.md nằm trong prompt
+    assert [m.type for m in fake.prompts[0]] == ["system", "human"]  # thread mới: chỉ câu hỏi
+
+    baseline_fake = FakeChatModel()
+    baseline = _live(BaselineAgent(config, force_offline=True), baseline_fake)
+    baseline.reply("u", "train", "Mình tên là Bảo Châu.")
+    baseline.reply("u", "recall", "Mình tên gì?")
+    assert "Bảo Châu" not in str([m.content for m in baseline_fake.prompts[1]])  # Baseline không có User.md

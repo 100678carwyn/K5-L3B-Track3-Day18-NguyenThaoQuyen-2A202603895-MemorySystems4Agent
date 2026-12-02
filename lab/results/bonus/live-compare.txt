@@ -1,0 +1,57 @@
+Provider: custom  model: deepseek-chat  base_url: https://api.deepseek.com  temperature: 0.0
+Compact: threshold=600, keep=4. Giá giả định: $0.28/1M input, $0.42/1M output.
+Prompt tokens: offline = estimator ceil(chars/4); live = input_tokens provider báo về.
+
+## Standard (3 conversation)
+
+| Agent | Mode | Prompt tokens | Recall | Quality | Compactions | Calls | Output tokens | Cost (USD) | Time (s) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Baseline | offline | 3355 | 0.000 | 1.00 | 0 | 0 | 0 | 0.00000 | 0.0 |
+| Baseline | live | 14803 | 0.125 | 1.38 | 0 | 34 | 2636 | 0.00525 | 31.8 |
+| Advanced | offline | 4976 | 1.000 | 5.00 | 0 | 0 | 0 | 0.00000 | 0.0 |
+| Advanced | live | 19503 | 1.000 | 5.00 | 5 | 34 | 3312 | 0.00685 | 37.7 |
+
+## Long-Context Stress
+
+| Agent | Mode | Prompt tokens | Recall | Quality | Compactions | Calls | Output tokens | Cost (USD) | Time (s) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Baseline | offline | 21348 | 0.000 | 1.00 | 0 | 0 | 0 | 0.00000 | 0.1 |
+| Baseline | live | 62016 | 0.000 | 1.67 | 0 | 19 | 4014 | 0.01905 | 31.9 |
+| Advanced | offline | 8782 | 1.000 | 5.00 | 9 | 0 | 0 | 0.00000 | 0.1 |
+| Advanced | live | 19010 | 1.000 | 5.00 | 28 | 19 | 3045 | 0.00660 | 25.3 |
+
+### Standard (3 conversation) — Baseline live: câu trả lời recall
+- Q: Mình tên gì và đồ uống yêu thích là gì?
+  A: Xin lỗi, mình chưa có thông tin về tên và đồ uống yêu thích của bạn. Bạn có thể cho mình biết được không?
+- Q: Nhắc lại style trả lời mình thích và đồ uống yêu thích của mình.
+  A: Mình chưa có thông tin về style trả lời bạn thích và đồ uống yêu thích của bạn. Bạn cho mình biết để mình ghi nhớ nhé!
+- Q: Tên mình là gì và mình thích kiểu trả lời như thế nào?
+  A: Chào bạn! Mình chưa có thông tin về tên của bạn và kiểu trả lời bạn thích, vì hiện tại mình chưa được cung cấp dữ liệu cá nhân nào về bạn. Bạn có thể cho mình biết tên và sở thích trả lời (ngắn gọn, chi tiết, thân thiện, trang trọng…) để mình hỗ trợ đúng ý nhé!
+- Q: Hiện tại mình đang ở đâu?
+  A: Mình chưa có thông tin về vị trí hiện tại của bạn. Bạn có thể chia sẻ thành phố/khu vực bạn đang ở để mình hỗ trợ phù hợp hơn nhé.
+
+### Standard (3 conversation) — Advanced live: câu trả lời recall
+- Q: Mình tên gì và đồ uống yêu thích là gì?
+  A: Bạn tên **DũngCT**, đồ uống yêu thích là **cà phê sữa đá**.
+- Q: Nhắc lại style trả lời mình thích và đồ uống yêu thích của mình.
+  A: - **Style trả lời:** ngắn gọn, có ví dụ thực tế, dạng bullet. - **Đồ uống yêu thích:** cà phê sữa đá.
+- Q: Tên mình là gì và mình thích kiểu trả lời như thế nào?
+  A: - Tên bạn: **DũngCT** - Kiểu trả lời bạn thích: **ngắn gọn, có ví dụ thực tế, dạng bullet**
+- Q: Hiện tại mình đang ở đâu?
+  A: Bạn đang ở **Huế** (theo hồ sơ của bạn).
+
+### Long-Context Stress — Baseline live: câu trả lời recall
+- Q: Sang thread mới rồi, nhắc lại giúp mình tên, nghề nghiệp hiện tại, nơi ở hiện tại và style trả lời mình thích.
+  A: Chào bạn, mình chưa có thông tin cá nhân nào về bạn trong ngữ cảnh hiện tại (tên, nghề nghiệp, nơi ở, style trả lời yêu thích). Bạn vui lòng cung cấp lại giúp mình nhé — mình sẽ ghi nhớ và áp dụng đúng trong thread này.
+- Q: Nếu ai đó nhắc Huế, Hà Nội hay product manager, đâu mới là nghề nghiệp và nơi ở hiện tại của mình?
+  A: Nghề nghiệp hiện tại của bạn là **product manager**, còn nơi ở hiện tại là **Hà Nội**. Còn **Huế** là nơi khác (không phải nơi ở hiện tại của bạn).
+- Q: Nhắc lại giúp mình tên và style trả lời mình thích trong stress test này.
+  A: Trong stress test này, bạn thích được gọi là **"em"** và style trả lời **ngắn gọn, thân thiện, xưng "em" – gọi "anh/chị"**.
+
+### Long-Context Stress — Advanced live: câu trả lời recall
+- Q: Sang thread mới rồi, nhắc lại giúp mình tên, nghề nghiệp hiện tại, nơi ở hiện tại và style trả lời mình thích.
+  A: - **Tên:** DũngCT Stress - **Nghề:** MLOps engineer - **Nơi ở:** Đà Nẵng - **Style:** ngắn gọn, 3 bullet, nhấn trade-off, có ví dụ thực tế
+- Q: Nếu ai đó nhắc Huế, Hà Nội hay product manager, đâu mới là nghề nghiệp và nơi ở hiện tại của mình?
+  A: - Nghề nghiệp hiện tại của bạn: **MLOps engineer**. - Nơi ở hiện tại: **Đà Nẵng**. - Huế, Hà Nội hay product manager chỉ là thông tin nhắc đến, không phải nghề/nơi ở của bạn.
+- Q: Nhắc lại giúp mình tên và style trả lời mình thích trong stress test này.
+  A: - Tên bạn: **DũngCT Stress** - Style bạn thích: **ngắn gọn, 3 bullet, nhấn trade-off, có ví dụ thực tế** - Ví dụ: khi so sánh 2 công cụ MLOps, mình sẽ nêu 3 bullet: ưu điểm, nhược điểm/trade-off, và một ví dụ thực tế.

@@ -49,8 +49,10 @@ class AdvancedAgent:
         # thread_id công khai → các khoá nội bộ (user, thread) đã dùng, để đếm compact.
         self._thread_keys: dict[str, set[str]] = {}
 
-        # Live mode là bonus, chưa triển khai: luôn chạy offline.
+        # Bonus B3: chỉ dựng chat model khi config bật live mode và không bị ép offline.
         self.langchain_agent = None
+        if self.config.live_mode and not force_offline:
+            self.langchain_agent = self._maybe_build_langchain_agent()
 
     @staticmethod
     def _memory_key(user_id: str, thread_id: str) -> str:
@@ -58,8 +60,8 @@ class AdvancedAgent:
         return f"{user_id}\x1f{thread_id}"
 
     def reply(self, user_id: str, thread_id: str, message: str) -> dict[str, Any]:
-        if self.langchain_agent is not None:  # pragma: no cover - live mode chưa làm
-            raise NotImplementedError("live mode is not implemented")
+        if self.langchain_agent is not None:
+            return self._reply_offline(user_id, thread_id, message, live=True)
         return self._reply_offline(user_id, thread_id, message)
 
     def token_usage(self, thread_id: str) -> int:
@@ -74,7 +76,10 @@ class AdvancedAgent:
     def compaction_count(self, thread_id: str) -> int:
         return sum(self.compact_memory.compaction_count(key) for key in self._thread_keys.get(thread_id, ()))
 
-    def _reply_offline(self, user_id: str, thread_id: str, message: str) -> dict[str, Any]:
+    def _reply_offline(self, user_id: str, thread_id: str, message: str, live: bool = False) -> dict[str, Any]:
+        """Một lượt của Advanced. `live=True` (bonus B3) chỉ đổi bước 5: LLM sinh câu trả lời
+        từ đúng prompt đã đo (system + User.md + summary + recent); memory vẫn xác định."""
+
         key = self._memory_key(user_id, thread_id)
         self._thread_keys.setdefault(thread_id, set()).add(key)
 
@@ -94,20 +99,38 @@ class AdvancedAgent:
         # 4. Đo prompt load thực sự cho lượt này.
         prompt_tokens = self._estimate_prompt_context_tokens(user_id, thread_id)
 
-        # 5. Sinh câu trả lời từ hồ sơ bền vững.
-        response = self._offline_response(user_id, thread_id, message)
+        # 5. Sinh câu trả lời từ hồ sơ bền vững (offline) hoặc từ LLM với cùng ngữ cảnh (live).
+        estimated = prompt_tokens
+        if live:
+            response, reported = self._live_response(user_id, thread_id)
+            if reported is not None:
+                prompt_tokens = reported
+        else:
+            response = self._offline_response(user_id, thread_id, message)
 
         # 6. Lưu câu trả lời và cộng counter.
         self.compact_memory.append(key, "assistant", response)
         turn_tokens = estimate_tokens(message) + estimate_tokens(response)
         self.thread_tokens[thread_id] = self.thread_tokens.get(thread_id, 0) + turn_tokens
         self.thread_prompt_tokens[thread_id] = self.thread_prompt_tokens.get(thread_id, 0) + prompt_tokens
-        return {
+        result: dict[str, Any] = {
             "response": response,
             "prompt_tokens": prompt_tokens,
             "profile_updates": updates,
-            "mode": "offline",
+            "mode": "live" if live else "offline",
         }
+        if live:
+            result["estimated_prompt_tokens"] = estimated
+        return result
+
+    def _live_response(self, user_id: str, thread_id: str) -> tuple[str, int | None]:
+        from live_support import build_memory_system_prompt, invoke_chat
+
+        context = self.compact_memory.context(self._memory_key(user_id, thread_id))
+        system = build_memory_system_prompt(
+            SYSTEM_PROMPT, self.profile_store.read_text(user_id), str(context["summary"])
+        )
+        return invoke_chat(self.langchain_agent, system, context["messages"])  # type: ignore[arg-type]
 
     def _estimate_prompt_context_tokens(self, user_id: str, thread_id: str) -> int:
         """Prompt = system + User.md + summary + recent messages (gồm user hiện tại một lần)."""
@@ -125,6 +148,6 @@ class AdvancedAgent:
         return compose_offline_reply(self.profile_store.facts(user_id), message)
 
     def _maybe_build_langchain_agent(self):
-        """TUỲ CHỌN (bonus live mode) — chưa triển khai, chỉ chạy offline."""
+        """Bonus B3: dựng chat model LangChain từ provider config (vd. DeepSeek qua `custom`)."""
 
-        raise NotImplementedError
+        return build_chat_model(self.config.model)

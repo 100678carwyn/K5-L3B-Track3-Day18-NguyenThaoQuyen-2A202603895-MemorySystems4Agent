@@ -15,6 +15,9 @@ python lab/tools/check_frozen.py
 python lab/tools/test_lab.py lab/tests/autograder -q   # 27 passed
 python lab/tools/test_lab.py lab/tests/student -q      # 4 passed
 python lab/src/benchmark.py
+# Bonus (tuỳ chọn):
+python lab/tools/test_lab.py lab/tests/bonus -q        # 8 passed, không cần key
+python lab/src/live_compare.py                          # B3, cần .env DeepSeek (xem mục Bonus)
 ```
 
 ## Thiết kế CP1–CP3
@@ -98,15 +101,70 @@ Nguồn: `lab/results/benchmark.txt`. Cấu hình: `compact_threshold_tokens=600
 
 ## Bonus và tự đánh giá
 
-Làm B1 và B2 (offline, có test); không làm B3.
+Làm cả ba: B1 và B2 chạy offline, có test; B3 chạy live với DeepSeek, có log đã xoá key.
 
 - **B1 — confidence threshold.** Mỗi câu có độ tin cậy: 0.9 nếu khẳng định rõ, 0.4 nếu có từ ngập ngừng ("chắc mình", "có lẽ", "hình như", "hay là"…). `AdvancedAgent` chỉ ghi fact có độ tin cậy ≥ `config.confidence_threshold` (mặc định 0.7). Đối chiếu trước/sau trong `test_b1_hedged_claim_does_not_overwrite_confident_fact`: không có ngưỡng, "Chắc mình sống ở Đà Nẵng" ghi đè "Huế"; có ngưỡng, hồ sơ giữ "Huế". Rủi ro: câu khẳng định thật nhưng có từ ngập ngừng sẽ bị bỏ qua, vì đây là heuristic theo từ khóa.
 - **B2 — memory decay theo số lượt.** Tắt mặc định (`decay_turns=0`). Bật bằng `AdvancedAgent(..., decay_turns=N)`: bộ đếm lượt tính theo user (gộp mọi thread), fact không được nhắc lại quá N lượt thì bị xóa khỏi `User.md`. Mốc thời gian lưu ở `User.meta.json` riêng, nên định dạng `User.md` không đổi. Test dùng lượt thay vì đồng hồ nên kết quả xác định: với N=3, fact nhắc ở lượt 1 còn ở lượt 4, bị xóa ở lượt 5, và được gia hạn nếu nhắc lại. Tác động lên recall: fact bị xóa thì câu recall trả lời sai. Rủi ro là quên fact vẫn đúng nhưng ít được nhắc (ví dụ tên nói một lần rồi không nhắc lại). Benchmark không bật decay nên các bảng ở trên không đổi.
-- **B3 — live mode (không làm).** Môi trường không có API key và không có `.env`, nên không gọi được LLM thật và không có log live. `NotImplementedError` trong `_maybe_build_langchain_agent` là chủ ý.
+### B3 — live mode với DeepSeek
 
-Chạy bonus: `python lab/tools/test_lab.py lab/tests/bonus -q` → `lab/results/bonus/pytest-bonus.txt` (6 passed). Sau khi thêm bonus, test core (27 + 4) và benchmark vẫn cho kết quả giống hệt bảng ở trên.
+**Cấu hình.** DeepSeek có API tương thích OpenAI, nên chạy qua provider `custom` có sẵn trong `model_provider.py`. Không sửa file FROZEN nào. Key nằm trong `.env`, file này bị `.gitignore`:
 
-Tự chấm phần bắt buộc: C1 5, C2 10, C3 15, C4 10, C5 15, C6 10, C7 10, C8 10, C9 5, C10 10. Tổng dự kiến **100/100**. Bonus dự kiến **6/10** (B1 3, B2 3). Điểm cuối do TA quyết định sau khi đọc code và vấn đáp.
+```bash
+LAB_FORCE_OFFLINE=0
+LLM_PROVIDER=custom
+LLM_MODEL=deepseek-chat
+CUSTOM_BASE_URL=https://api.deepseek.com
+CUSTOM_API_KEY=<key>
+```
+
+**Cách hoạt động.** Live chỉ bật khi `config.live_mode` đúng *và* agent không có `force_offline`. `benchmark.py`, test core và test cá nhân đều tạo agent với `force_offline=True`, còn `test_lab.py` đặt `LAB_FORCE_OFFLINE=1`. Vì vậy phần 100 điểm luôn chạy offline, người chấm không cần key.
+
+- *Baseline live:* gửi system prompt và toàn bộ lịch sử thread.
+- *Advanced live:* chỉ đổi bước sinh câu trả lời. Trích fact, ghi `User.md` và compact vẫn chạy xác định như offline. LLM nhận system prompt kèm `User.md` và summary, cùng với recent messages, tức đúng ngữ cảnh mà offline đo.
+- *Đếm prompt token:* dùng `input_tokens` do provider báo về. Nếu provider không báo, quay về estimator chung.
+- *Mã nguồn:* `lab/src/live_support.py` và `_reply_live` / `_live_response` trong hai agent.
+
+**Đối chứng offline/live.** Chạy `python lab/src/live_compare.py`, log ở `lab/results/bonus/live-compare.txt`. Script dùng đúng hàm `run_agent_benchmark` của benchmark chính, trên Stress cộng 3 conversation Standard đầu, với `deepseek-chat` ở `temperature=0`.
+
+| Suite | Agent | Mode | Prompt tokens | Recall | Quality | Compactions | Calls | Cost (USD) | Time (s) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Standard (3 conv) | Baseline | offline | 3355 | 0.000 | 1.00 | 0 | 0 | 0 | 0.0 |
+| | Baseline | live | 14803 | 0.125 | 1.38 | 0 | 34 | 0.00525 | 31.8 |
+| | Advanced | offline | 4976 | 1.000 | 5.00 | 0 | 0 | 0 | 0.0 |
+| | Advanced | live | 19503 | 1.000 | 5.00 | 5 | 34 | 0.00685 | 37.7 |
+| Stress | Baseline | offline | 21348 | 0.000 | 1.00 | 0 | 0 | 0 | 0.1 |
+| | Baseline | live | 62016 | 0.000 | 1.67 | 0 | 19 | 0.01905 | 31.9 |
+| | Advanced | offline | 8782 | 1.000 | 5.00 | 9 | 0 | 0 | 0.1 |
+| | Advanced | live | 19010 | 1.000 | 5.00 | 28 | 19 | 0.00660 | 25.3 |
+
+**Nhận xét.**
+
+- *Kết luận kiến trúc giữ nguyên khi có LLM thật.* Advanced live vẫn đạt recall 1.0 ở cả hai suite. Model trả lời đúng giá trị hiện tại sau correction (MLOps engineer, Đà Nẵng) và tự nói rõ Huế, Hà Nội, product manager chỉ là nhiễu. Baseline live vẫn quên ở thread mới.
+- *Baseline live có recall 0.125 nhưng không phải là nhớ.* Câu trả lời "chưa có thông tin… (ngắn gọn, chi tiết, thân thiện…)" tình cờ chứa chuỗi kỳ vọng "ngắn gọn", nên được 0.5 điểm cho một câu. Recall theo so khớp chuỗi bị đánh lừa bởi câu trả lời liệt kê lựa chọn.
+- *LLM bịa thông tin khi thiếu memory.* Ở Stress, Baseline live trả lời "nghề nghiệp hiện tại là product manager, nơi ở là Hà Nội", tức lấy luôn các từ nhiễu trong câu hỏi làm fact. Quality vì vậy tăng lên 1.67, do câu trả lời không chứa "chưa có thông tin", dù nội dung sai. Đây là giới hạn của heuristic quality: nó thưởng cho câu trả lời tự tin nhưng sai.
+- *Token thật lớn hơn estimator 2.9–4.4 lần.* Có ba nguyên nhân: tokenizer của DeepSeek tách tiếng Việt có dấu thành nhiều token hơn `chars/4`; câu trả lời live dài hơn câu offline (2.6–4k output token) và được nạp lại vào lịch sử; system prompt của Advanced live có thêm hướng dẫn. Vì câu trả lời dài hơn nên Advanced live compact nhiều hơn (5 so với 0 ở Standard, 28 so với 9 ở Stress).
+- *Xu hướng prompt vẫn đúng như offline.* Ở hội thoại ngắn, Advanced tốn hơn Baseline (+32% live, +48% offline). Ở hội thoại dài, Advanced rẻ hơn rõ rệt: 19010 so với 62016 token (−69%) khi live, −59% khi offline. Như vậy compact càng có lợi khi câu trả lời thật dài hơn.
+
+**Chi phí và rủi ro.**
+
+- Toàn bộ lần chạy gồm 106 lời gọi, khoảng 2 phút, tốn khoảng **$0.038**. Con số này tính theo giá giả định $0.28/1M input và $0.42/1M output, chưa trừ cache hit, cần đối chiếu với trang giá DeepSeek.
+- Ở Stress, Baseline tốn gấp gần 3 lần Advanced, và chênh lệch sẽ tăng theo bậc hai khi thread dài hơn.
+- *Rủi ro:*
+  - Kết quả live không lặp lại tuyệt đối, kể cả khi `temperature=0`.
+  - Có độ trễ khoảng 1–2 giây mỗi lượt và phụ thuộc mạng/quota.
+  - Dữ liệu người dùng (`User.md`, lịch sử) được gửi ra dịch vụ bên ngoài.
+  - LLM có thể bịa khi thiếu memory, như Baseline ở trên.
+- *Giảm thiểu:* giữ phần chấm ở offline; `force_offline` luôn thắng cấu hình live; `redact()` xoá key khỏi log trước khi ghi file; script dừng sớm nếu thiếu key.
+
+**Test B3** (không gọi mạng, dùng model giả):
+
+- `.env` kiểu DeepSeek bật được live và dựng model với đúng base URL, còn `force_offline` thì tắt live.
+- Prompt live của Advanced chứa `User.md`; Baseline thì không.
+- Prompt tokens lấy từ usage do provider báo về.
+
+Chạy bonus: `python lab/tools/test_lab.py lab/tests/bonus -q` → `lab/results/bonus/pytest-bonus.txt` (8 passed). Sau khi thêm bonus, test core (27 + 4) và benchmark vẫn cho kết quả giống hệt bảng ở trên.
+
+Tự chấm phần bắt buộc: C1 5, C2 10, C3 15, C4 10, C5 15, C6 10, C7 10, C8 10, C9 5, C10 10. Tổng dự kiến **100/100**. Bonus dự kiến **10/10** (B1 3, B2 3, B3 4). Điểm cuối do TA quyết định sau khi đọc code và vấn đáp.
 
 ## AI, tài liệu tham khảo và khó khăn
 
