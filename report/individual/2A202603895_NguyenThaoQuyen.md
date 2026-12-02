@@ -83,7 +83,7 @@ Nguồn: `lab/results/benchmark.txt`. Cấu hình: `compact_threshold_tokens=600
 - **Recall qua instance mới:** fact nằm trên đĩa, nên `AdvancedAgent` mới tạo vẫn đọc lại được. Baseline có recall 0 vì mỗi câu recall nằm ở một thread mới, nơi Baseline không có lịch sử nào.
 - **Hội thoại ngắn (Standard):** Advanced tốn prompt nhiều hơn 62% (20090 so với 12437). Lý do: mỗi lượt phải nạp `User.md` (~85 token), còn thread chỉ có khoảng 20 message ngắn nên chưa vượt ngưỡng compact (0 lần). Đây là chi phí cố định để đổi lấy recall 1.0.
 - **Hội thoại dài (Stress):** mỗi lượt dài ~150–200 token. Baseline gửi lại toàn bộ lịch sử nên prompt tăng theo bậc hai, tổng 21348. Advanced compact 9 lần, chỉ giữ summary (bị chặn) cộng 4 message gần nhất, nên tổng còn 8782 (giảm 59%). Agent tokens của hai bên gần bằng nhau, đúng như dự đoán, vì chúng chỉ đo phần user và assistant.
-- **Memory growth:** 336 byte sau 10 phiên. File tăng chậm vì chỉ lưu fact có cấu trúc, nhưng danh sách mối quan tâm vẫn có mục gần trùng nhau ("benchmark", "benchmark memory"). Rủi ro này cần thêm dedupe hoặc decay.
+- **Memory growth:** 336 byte sau 10 phiên. File tăng chậm vì chỉ lưu fact có cấu trúc, nhưng danh sách mối quan tâm vẫn có mục gần trùng nhau ("benchmark", "benchmark memory").
 - **Giới hạn heuristic:**
   - Regex chỉ nhận địa danh có trong `KNOWN_LOCATIONS` và nghề nghiệp dạng "X engineer/manager".
   - Câu kiểu "mình dọn ra khỏi Huế rồi" sẽ không được hiểu.
@@ -147,7 +147,8 @@ CUSTOM_API_KEY=<key>
 
 **Chi phí và rủi ro.**
 
-- Toàn bộ lần chạy gồm 106 lời gọi, khoảng 2 phút, tốn khoảng **$0.038**. Con số này tính theo giá giả định $0.28/1M input và $0.42/1M output, chưa trừ cache hit, cần đối chiếu với trang giá DeepSeek.
+- Toàn bộ lần chạy gồm 106 lời gọi, khoảng 2 phút, tổng 115 332 input token và 13 007 output token. Cột Cost ở bảng trên lấy nguyên từ log, tính theo đơn giá mặc định của script ($0.28/1M input, $0.42/1M output), ra khoảng $0.038.
+- *Đối chiếu giá chính thức* ([DeepSeek Models & Pricing](https://api-docs.deepseek.com/quick_start/pricing/), xem ngày 02/12/2026). Trang hiện chỉ liệt kê `deepseek-flash` và `deepseek-v4-pro`, không còn tên `deepseek-chat`; mình giả định `deepseek-chat` được tính theo giá Flash. Giá Flash cho input cache miss / output là $0.15 / $0.60 mỗi 1M token giờ thấp điểm, và $0.30 / $1.20 giờ cao điểm (01–04h, 06–10h UTC, thứ 2–6). Lần chạy diễn ra khoảng 16h30 UTC thứ Tư, tức giờ thấp điểm, nên chi phí thực tế khoảng **$0.025** (115 332 × 0.15 + 13 007 × 0.60, chia 1M). Nếu chạy giờ cao điểm thì khoảng $0.050. Cả hai con số đều chưa trừ cache hit, nên chi phí thật có thể thấp hơn.
 - Ở Stress, Baseline tốn gấp gần 3 lần Advanced, và chênh lệch sẽ tăng theo bậc hai khi thread dài hơn.
 - *Rủi ro:*
   - Kết quả live không lặp lại tuyệt đối, kể cả khi `temperature=0`.
