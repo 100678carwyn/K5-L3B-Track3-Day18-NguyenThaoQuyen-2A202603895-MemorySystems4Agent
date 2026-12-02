@@ -5,7 +5,7 @@
 - Họ và tên: Nguyễn Thảo Quyên
 - MSSV: 2A202603895
 - Link repo: https://github.com/100678carwyn/K5-L3B-Track3-Day18-NguyenThaoQuyen-2A202603895-MemorySystems4Agent
-- Commit code đã chạy: 2dcac20
+- Commit code đã chạy: 4923b63
 - Môi trường: Python 3.14.7, macOS 14.5, chạy offline (`LAB_FORCE_OFFLINE=1` do `test_lab.py` đặt).
 
 ```bash
